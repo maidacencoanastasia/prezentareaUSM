@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transformarea Digitală la USM</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #0a392c;
+    --accent-light: #0f5040;
+    --accent-bright: #14a878;
+    --accent-glow: rgba(20, 168, 120, 0.15);
+    --gold: #c9a84c;
+    --gold-light: #e8c97a;
+    --cream: #f5f0e8;
+    --paper: #faf8f4;
+    --ink: #1a1612;
+    --ink-soft: #3d3530;
+    --ink-muted: #7a7268;
+    --border: rgba(10, 57, 44, 0.12);
+    --slide-bg: #faf8f4;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--ink);
+    color: var(--ink);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    cursor: none;
+  }
+
+  /* Custom cursor */
+  .cursor {
+    position: fixed;
+    width: 12px; height: 12px;
+    background: var(--accent-bright);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: width 0.2s, height 0.2s, opacity 0.2s;
+    mix-blend-mode: difference;
+  }
+  .cursor-ring {
+    position: fixed;
+    width: 36px; height: 36px;
+    border: 1.5px solid var(--accent-bright);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9998;
+    transform: translate(-50%, -50%);
+    transition: transform 0.12s ease-out, width 0.2s, height 0.2s;
+    opacity: 0.6;
+  }
+
+  /* Progress bar */
+  .progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-bright) 100%);
+    z-index: 1000;
+    transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+    width: 0%;
+  }
+
+  /* Slide container */
+  .presentation {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: opacity 0.6s cubic-bezier(0.4,0,0.2,1), transform 0.6s cubic-bezier(0.4,0,0.2,1);
+    pointer-events: none;
+    background: var(--slide-bg);
+    overflow: hidden;
+  }
+
+  .slide.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+
+  .slide.prev {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+
+  /* Decorative background elements */
+  .slide::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 85% 15%, rgba(10,57,44,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 10% 85%, rgba(201,168,76,0.05) 0%, transparent 50%);
+    pointer-events: none;
+  }
+
+  .slide-inner {
+    width: 100%;
+    max-width: 1100px;
+    padding: 48px 64px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Slide counter */
+  .slide-counter {
+    position: fixed;
+    bottom: 28px;
+    right: 36px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-muted);
+    letter-spacing: 0.1em;
+    z-index: 100;
+  }
+
+  /* Navigation */
+  .nav-controls {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+    z-index: 100;
+    align-items: center;
+  }
+
+  .nav-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(10,57,44,0.25);
+    background: rgba(250,248,244,0.9);
+    backdrop-filter: blur(8px);
+    cursor: none;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    color: var(--accent);
+    font-size: 16px;
+  }
+  .nav-btn:hover {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+    transform: scale(1.08);
+  }
+
+  .nav-dots {
+    display: flex; gap: 6px; align-items: center;
+    background: rgba(250,248,244,0.9);
+    backdrop-filter: blur(8px);
+    padding: 8px 14px;
+    border-radius: 24px;
+    border: 1.5px solid rgba(10,57,44,0.12);
+  }
+  .nav-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: rgba(10,57,44,0.2);
+    cursor: none;
+    transition: all 0.25s;
+  }
+  .nav-dot.active {
+    background: var(--accent);
+    width: 20px;
+    border-radius: 3px;
+  }
+
+  /* ===================== SLIDE STYLES ===================== */
+
+  /* Slide 1 - Title */
+  .s1 {
+    background: var(--accent);
+  }
+  .s1::before {
+    background:
+      radial-gradient(ellipse 70% 60% at 90% 0%, rgba(20,168,120,0.2) 0%, transparent 55%),
+      radial-gradient(ellipse 50% 50% at 0% 100%, rgba(201,168,76,0.08) 0%, transparent 50%);
+  }
+
+  .s1 .slide-inner {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 40px;
+    align-items: center;
+  }
+
+  .s1-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 100px;
+    padding: 6px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent-bright);
+    letter-spacing: 0.08em;
+    margin-bottom: 28px;
+  }
+  .s1-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent-bright);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .s1-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(36px, 5vw, 62px);
+    font-weight: 900;
+    color: white;
+    line-height: 1.05;
+    margin-bottom: 24px;
+    letter-spacing: -0.02em;
+  }
+  .s1-title em {
+    font-style: normal;
+    color: var(--gold-light);
+    position: relative;
+    display: inline-block;
+  }
+  .s1-title em::after {
+    content: '';
+    position: absolute;
+    bottom: -2px; left: 0; right: 0;
+    height: 2px;
+    background: var(--gold);
+    border-radius: 2px;
+  }
+
+  .s1-subtitle {
+    font-size: 15px;
+    color: rgba(255,255,255,0.6);
+    max-width: 520px;
+    line-height: 1.7;
+    margin-bottom: 36px;
+  }
+
+  .s1-meta {
+    display: flex;
+    gap: 28px;
+  }
+  .s1-meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .s1-meta-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: rgba(255,255,255,0.35);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .s1-meta-value {
+    font-size: 13px;
+    color: rgba(255,255,255,0.8);
+    font-weight: 500;
+  }
+
+  .s1-objectives {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 24px;
+    min-width: 280px;
+  }
+  .s1-obj-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--accent-bright);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .s1-obj-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: rgba(255,255,255,0.75);
+    line-height: 1.5;
+  }
+  .s1-obj-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--accent-bright);
+    background: rgba(20,168,120,0.15);
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  /* Decorative vertical line */
+  .s1-line {
+    width: 2px;
+    height: 120px;
+    background: linear-gradient(180deg, transparent, var(--accent-bright), transparent);
+    margin-top: 32px;
+  }
+
+  /* ---- Generic slide header ---- */
+  .slide-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent-bright);
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+    opacity: 0.7;
+  }
+  .slide-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(28px, 3.5vw, 48px);
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1.1;
+    margin-bottom: 8px;
+    letter-spacing: -0.02em;
+  }
+  .slide-subtitle {
+    font-size: 14px;
+    color: var(--ink-muted);
+    margin-bottom: 36px;
+    font-weight: 300;
+    letter-spacing: 0.01em;
+  }
+
+  .divider {
+    width: 48px;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+    border-radius: 2px;
+    margin-bottom: 32px;
+  }
+
+  /* ---- Cards grid ---- */
+  .cards-grid {
+    display: grid;
+    gap: 16px;
+  }
+  .cards-grid-2 { grid-template-columns: 1fr 1fr; }
+  .cards-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  .card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(10,57,44,0.1); }
+  .card:hover::before { opacity: 1; }
+
+  .card-icon {
+    font-size: 26px;
+    margin-bottom: 10px;
+    display: block;
+  }
+  .card-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .card-text {
+    font-size: 13px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+  .card-tag {
+    display: inline-block;
+    margin-top: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--accent-bright);
+    background: var(--accent-glow);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+
+  /* ---- Numbered list ---- */
+  .num-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .num-item {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    padding: 16px 20px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    transition: box-shadow 0.2s;
+  }
+  .num-item:hover { box-shadow: 0 4px 20px rgba(10,57,44,0.08); }
+  .num-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    color: white;
+    background: var(--accent);
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .num-content {}
+  .num-title { font-weight: 600; font-size: 14px; color: var(--ink); margin-bottom: 3px; }
+  .num-text { font-size: 13px; color: var(--ink-muted); line-height: 1.5; }
+
+  /* ---- Two column layout ---- */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; align-items: start; }
+
+  /* ---- Highlight box ---- */
+  .highlight-box {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+    border-radius: 14px;
+    padding: 24px;
+    color: white;
+  }
+  .highlight-box .card-title { color: var(--gold-light); }
+  .highlight-box .card-text { color: rgba(255,255,255,0.8); }
+
+  /* ---- Demo box ---- */
+  .demo-box {
+    background: var(--ink);
+    border-radius: 14px;
+    padding: 20px 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--accent-bright);
+    line-height: 1.8;
+    position: relative;
+    overflow: hidden;
+  }
+  .demo-box::before {
+    content: '● ● ●';
+    position: absolute;
+    top: 10px; left: 14px;
+    font-size: 9px;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 4px;
+  }
+  .demo-box-inner { margin-top: 18px; }
+  .demo-cmd { color: rgba(255,255,255,0.5); }
+  .demo-step { color: var(--gold-light); }
+  .demo-out { color: var(--accent-bright); }
+
+  /* ---- Strategy cards ---- */
+  .strategy-card {
+    border-left: 3px solid var(--accent-bright);
+    padding: 16px 20px;
+    background: white;
+    border-radius: 0 12px 12px 0;
+    margin-bottom: 12px;
+    border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .strategy-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--accent-bright);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .strategy-title { font-weight: 600; font-size: 15px; color: var(--accent); margin-bottom: 6px; }
+  .strategy-items { font-size: 13px; color: var(--ink-soft); line-height: 1.6; }
+  .strategy-items li { margin-left: 14px; margin-bottom: 3px; }
+
+  /* ---- Standard column (Moodle) ---- */
+  .moodle-section {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .moodle-header {
+    background: var(--accent);
+    color: white;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .moodle-items { padding: 12px 18px; }
+  .moodle-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    border-bottom: 1px solid rgba(0,0,0,0.05);
+  }
+  .moodle-item:last-child { border-bottom: none; }
+  .moodle-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-green { background: var(--accent-bright); }
+  .dot-gold { background: var(--gold); }
+  .dot-blue { background: #4a9eff; }
+  .dot-red { background: #e85555; }
+
+  /* ---- Tip box ---- */
+  .tip-box {
+    background: rgba(201,168,76,0.08);
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .tip-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .tip-text { font-size: 13px; color: var(--ink-soft); line-height: 1.6; }
+  .tip-text strong { color: var(--ink); }
+
+  /* ---- Warning box ---- */
+  .warn-box {
+    background: rgba(232,85,85,0.06);
+    border: 1px solid rgba(232,85,85,0.2);
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 13px;
+    color: #b03030;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin-bottom: 10px;
+  }
+
+  /* ---- Conclusion list ---- */
+  .conclusion-item {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .conclusion-item:last-child { border-bottom: none; }
+  .c-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 900;
+    color: var(--accent);
+    opacity: 0.15;
+    min-width: 36px;
+    line-height: 1;
+  }
+  .c-text { font-size: 14px; color: var(--ink-soft); line-height: 1.5; }
+  .c-text strong { color: var(--accent); }
+
+  /* ---- Tool logo chips ---- */
+  .tool-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    margin: 4px;
+  }
+  .tool-chip-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  /* Animations */
+  .slide.active .animate-in {
+    animation: fadeSlideUp 0.5s cubic-bezier(0.4,0,0.2,1) both;
+  }
+  .slide.active .animate-in:nth-child(1) { animation-delay: 0.1s; }
+  .slide.active .animate-in:nth-child(2) { animation-delay: 0.2s; }
+  .slide.active .animate-in:nth-child(3) { animation-delay: 0.3s; }
+  .slide.active .animate-in:nth-child(4) { animation-delay: 0.4s; }
+  .slide.active .animate-in:nth-child(5) { animation-delay: 0.5s; }
+  .slide.active .animate-in:nth-child(6) { animation-delay: 0.6s; }
+
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* keyboard hint */
+  .key-hint {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: rgba(10,57,44,0.35);
+    letter-spacing: 0.06em;
+    z-index: 100;
+  }
+
+  /* USM logo area */
+  .usm-brand {
+    position: fixed;
+    top: 20px;
+    left: 28px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 100;
+  }
+  .usm-dot {
+    width: 10px; height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    opacity: 0.5;
+  }
+  .usm-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-muted);
+    letter-spacing: 0.08em;
+  }
+
+  .full-width { grid-column: 1 / -1; }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div class="progress-bar" id="progressBar"></div>
+
+<div class="usm-brand">
+  <div class="usm-dot"></div>
+  <div class="usm-text">USM · 2025</div>
+</div>
+<div class="key-hint">← → sau taste săgeți</div>
+
+<!-- ===================== SLIDE 1 ===================== -->
+<div class="slide s1 active" data-slide="0">
+  <div class="slide-inner">
+    <div>
+      <div class="s1-badge animate-in">Ghid pentru cadre didactice universitare</div>
+      <h1 class="s1-title animate-in">Transformarea<br><em>Digitală</em><br>la USM</h1>
+      <p class="s1-subtitle animate-in">Resurse AI și Bune Practici pe Moodle — un ghid practic pentru augmentarea capacității cadrelor didactice în era digitală.</p>
+      <div class="s1-meta animate-in">
+        <div class="s1-meta-item">
+          <span class="s1-meta-label">Durată</span>
+          <span class="s1-meta-value">2 ore</span>
+        </div>
+        <div class="s1-meta-item">
+          <span class="s1-meta-label">Public</span>
+          <span class="s1-meta-value">Cadre didactice universitare</span>
+        </div>
+        <div class="s1-meta-item">
+          <span class="s1-meta-label">Format</span>
+          <span class="s1-meta-value">Teorie + Demo Live</span>
+        </div>
+      </div>
+      <div class="s1-line"></div>
+    </div>
+    <div class="s1-objectives animate-in">
+      <div class="s1-obj-title">Obiective principale</div>
+      <div class="s1-obj-item">
+        <span class="s1-obj-num">1</span>
+        Crearea conținutului cu ajutorul inteligenței artificiale
+      </div>
+      <div class="s1-obj-item">
+        <span class="s1-obj-num">2</span>
+        Organizarea și standardizarea cursului pe Moodle
+      </div>
+      <div class="s1-obj-item">
+        <span class="s1-obj-num">3</span>
+        Optimizarea evaluării și combaterea trișării
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 2 ===================== -->
+<div class="slide" data-slide="1">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">02 / 11</div>
+    <h2 class="slide-title animate-in">De ce avem nevoie<br>de un standard?</h2>
+    <p class="slide-subtitle animate-in">Cursul Moodle este „fața" noastră în învățământul hibrid și la distanță</p>
+    <div class="divider animate-in"></div>
+    <div class="two-col">
+      <div class="num-list animate-in">
+        <div class="num-item">
+          <span class="num-badge">↗</span>
+          <div class="num-content">
+            <div class="num-title">Navigare în 3 click-uri</div>
+            <div class="num-text">Un student trebuie să găsească orice informație în maxim 3 click-uri. Structura logică reduce frustrarea.</div>
+          </div>
+        </div>
+        <div class="num-item">
+          <span class="num-badge">◎</span>
+          <div class="num-content">
+            <div class="num-title">Consistență vizuală</div>
+            <div class="num-text">Un curs previzibil crește motivația și autonomia studentului — știe exact unde să caute.</div>
+          </div>
+        </div>
+        <div class="num-item">
+          <span class="num-badge">⚡</span>
+          <div class="num-content">
+            <div class="num-title">Eficiență pentru profesor</div>
+            <div class="num-text">Un template standardizat reduce timpul de actualizare de la an la an semnificativ.</div>
+          </div>
+        </div>
+      </div>
+      <div class="animate-in">
+        <div class="highlight-box" style="margin-bottom:16px;">
+          <div class="card-title">Cursul Moodle = Fața Disciplinei</div>
+          <div class="card-text">În contextul hibrid, studenții interacționează mai mult cu pagina cursului decât cu sala de curs fizică. Prima impresie contează enorm.</div>
+        </div>
+        <div class="tip-box">
+          <span class="tip-icon">💡</span>
+          <div class="tip-text"><strong>Sfat practic:</strong> Înainte de a adăuga conținut, verificați cursul ca student. Apăsați „Switch role to Student" în Moodle pentru a vedea exact ce vede studentul.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 3 ===================== -->
+<div class="slide" data-slide="2">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">03 / 11</div>
+    <h2 class="slide-title animate-in">Triunghiul Creației</h2>
+    <p class="slide-subtitle animate-in">Gemini · Claude · Perplexity — fiecare cu un rol specific</p>
+    <div class="divider animate-in"></div>
+    <div class="cards-grid cards-grid-3 animate-in" style="margin-bottom:20px;">
+      <div class="card">
+        <span class="card-icon">🔍</span>
+        <div class="card-title">Perplexity AI</div>
+        <div class="card-text">Motorul de căutare cu citări. Găsește surse bibliografice recente, articole științifice și date statistice actualizate cu referințe verificabile.</div>
+        <span class="card-tag">Cercetare & Bibliografie</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">✍️</span>
+        <div class="card-title">Claude (Anthropic)</div>
+        <div class="card-text">Scriitorul academic. Excelează la texte lungi, structurate, cu ton academic. Ideal pentru rescrierea articolelor complexe și generarea de studii de caz.</div>
+        <span class="card-tag">Scriere & Restructurare</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">🧠</span>
+        <div class="card-title">Google Gemini</div>
+        <div class="card-text">Analistul ecosistemului Google. Brainstorming și structurarea syllabus-ului. Integrare nativă cu Google Drive, Docs și Slides.</div>
+        <span class="card-tag">Planificare & Ecosistem</span>
+      </div>
+    </div>
+    <div class="demo-box animate-in">
+      <div class="demo-box-inner">
+        <span class="demo-step">▸ PROMPT DEMO LIVE (5 min)</span><br>
+        <span class="demo-cmd">„Generează un plan de curs pentru disciplina [X], structurat pe 14 săptămâni,<br>incluzând obiective de învățare și activități practice, conform standardelor universitare."</span><br>
+        <span class="demo-out">→ Comparați rezultatele între cele 3 instrumente în timp real</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 4 ===================== -->
+<div class="slide" data-slide="3">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">04 / 11</div>
+    <h2 class="slide-title animate-in">Diferențierea cu Diffit & Brisk</h2>
+    <p class="slide-subtitle animate-in">Adaptarea materialelor la niveluri diferite de pregătire</p>
+    <div class="divider animate-in"></div>
+    <div class="two-col">
+      <div class="animate-in">
+        <div class="card" style="margin-bottom:16px; border-left: 3px solid var(--accent-bright);">
+          <span class="card-icon">🎯</span>
+          <div class="card-title">Diffit (diffit.me)</div>
+          <div class="card-text">Adaptează orice resursă la nivelul dorit de lectură. Preia un articol științific dens și generează automat:</div>
+          <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
+            <div class="moodle-item"><div class="moodle-dot dot-green"></div>Text simplificat pe nivelul cerut</div>
+            <div class="moodle-item"><div class="moodle-dot dot-green"></div>Întrebări de comprehensiune</div>
+            <div class="moodle-item"><div class="moodle-dot dot-green"></div>Rezumat structurat</div>
+            <div class="moodle-item"><div class="moodle-dot dot-green"></div>Vocabular cheie</div>
+          </div>
+        </div>
+        <div class="tip-box">
+          <span class="tip-icon">📄</span>
+          <div class="tip-text"><strong>Exemplu practic:</strong> Încărcați un PDF cu o lege complexă și cereți „Generează un rezumat pentru studenții anului I".</div>
+        </div>
+      </div>
+      <div class="animate-in">
+        <div class="card" style="margin-bottom:16px; border-left: 3px solid var(--gold);">
+          <span class="card-icon">⚡</span>
+          <div class="card-title">Brisk Teaching</div>
+          <div class="card-text">Extensie de browser pentru generarea rapidă de materiale din orice pagină web vizitată. Ideal pentru corectură, feedback și crearea de resurse suplimentare instant.</div>
+          <span class="card-tag">Extensie Chrome</span>
+        </div>
+        <div class="highlight-box">
+          <div class="card-title">De ce contează diferențierea?</div>
+          <div class="card-text">Studenții au niveluri diferite. Un material adaptat crește rata de înțelegere cu până la 40% și reduce abandonul academic, conform studiilor pedagogice.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 5 ===================== -->
+<div class="slide" data-slide="4">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">05 / 11</div>
+    <h2 class="slide-title animate-in">NotebookLM</h2>
+    <p class="slide-subtitle animate-in">Asistentul personal care „citește" documentele tale și devine expert pe materia ta</p>
+    <div class="divider animate-in"></div>
+    <div class="two-col">
+      <div class="num-list animate-in">
+        <div class="num-item">
+          <span class="num-badge">1</span>
+          <div class="num-content">
+            <div class="num-title">Încărcați sursele cursului</div>
+            <div class="num-text">PDF-uri, prezentări, articole, planul cursului. NotebookLM va deveni expert pe acea materie specifică.</div>
+          </div>
+        </div>
+        <div class="num-item">
+          <span class="num-badge">2</span>
+          <div class="num-content">
+            <div class="num-title">Fără halucinații AI</div>
+            <div class="num-text">Răspunde EXCLUSIV pe baza documentelor încărcate. Nu inventează informații din alte surse.</div>
+          </div>
+        </div>
+        <div class="num-item">
+          <span class="num-badge">3</span>
+          <div class="num-content">
+            <div class="num-title">Audio Overviews</div>
+            <div class="num-text">Generează un podcast sintetic cu doi moderatori care discută materia. Studenții pot asculta pe drumul spre facultate.</div>
+          </div>
+        </div>
+        <div class="num-item">
+          <span class="num-badge">4</span>
+          <div class="num-content">
+            <div class="num-title">Generare de teste</div>
+            <div class="num-text">Creează seturi de întrebări grilă bazate strict pe documentele cursului. Exportabile pentru Moodle.</div>
+          </div>
+        </div>
+      </div>
+      <div class="animate-in">
+        <div class="highlight-box" style="margin-bottom:16px;">
+          <div class="card-title">🎙️ Audio Overviews</div>
+          <div class="card-text" style="margin-bottom:12px;">O formă modernă de micro-learning. Studenții pot consuma materia cursului în format audio — în transport, acasă, oricând.</div>
+          <div style="background:rgba(255,255,255,0.1); border-radius:8px; padding:12px; font-family:'JetBrains Mono',monospace; font-size:11px; color:rgba(255,255,255,0.7);">
+            📁 plan_curs.pdf<br>
+            📁 capitol_3.pdf<br>
+            📁 articol_studiu.pdf<br>
+            <span style="color:var(--gold-light);">→ NotebookLM devine expertul tău</span>
+          </div>
+        </div>
+        <div class="tip-box">
+          <span class="tip-icon">🔒</span>
+          <div class="tip-text"><strong>Avantaj cheie:</strong> Sursele rămân private. NotebookLM nu folosește documentele tale pentru antrenarea modelului.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 6 ===================== -->
+<div class="slide" data-slide="5">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">06 / 11</div>
+    <h2 class="slide-title animate-in">Export pe Moodle cu Extensii</h2>
+    <p class="slide-subtitle animate-in">Popularea automată a băncii de întrebări — zero introducere manuală</p>
+    <div class="divider animate-in"></div>
+    <div class="two-col">
+      <div class="animate-in">
+        <div class="card" style="margin-bottom:14px; border-left:3px solid var(--accent-bright);">
+          <span class="card-icon">📤</span>
+          <div class="card-title">NotebookLM Quiz Exporter</div>
+          <div class="card-text">Exportă întrebările generate în <strong>format GIFT</strong> — formatul standard Moodle pentru importul automat al testelor.</div>
+          <span class="card-tag">Format GIFT</span>
+        </div>
+        <div class="card" style="border-left:3px solid var(--gold);">
+          <span class="card-icon">📋</span>
+          <div class="card-title">NotebookLM Ultra Exporter</div>
+          <div class="card-text">Varianta avansată. Exportă note și rezumate structurate direct în HTML sau Markdown, gata de copiat pe pagina cursului.</div>
+          <span class="card-tag">HTML / Markdown</span>
+        </div>
+      </div>
+      <div class="animate-in">
+        <div class="demo-box">
+          <div class="demo-box-inner">
+            <span class="demo-step">▸ DEMO LIVE — 10 minute</span><br><br>
+            <span class="demo-cmd">1. Deschide NotebookLM</span><br>
+            <span class="demo-cmd">2. Încarcă PDF capitol de curs</span><br>
+            <span class="demo-cmd">3. Prompt:</span><br>
+            <span class="demo-out">   „Generează 10 întrebări grilă cu un<br>   singur răspuns corect pentru un test<br>   de evaluare intermediară"</span><br><br>
+            <span class="demo-cmd">4. Extensie → Export .txt GIFT</span><br>
+            <span class="demo-cmd">5. Moodle → Bancă întrebări → Import</span><br>
+            <span class="demo-out">→ Întrebările apar instantaneu ✓</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 7 ===================== -->
+<div class="slide" data-slide="6">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">07 / 11</div>
+    <h2 class="slide-title animate-in">Standardul Optim de Organizare</h2>
+    <p class="slide-subtitle animate-in">Template recomandat pentru fiecare secțiune (Săptămână/Tematică) pe Moodle USM</p>
+    <div class="divider animate-in"></div>
+    <div class="two-col">
+      <div class="animate-in">
+        <div class="moodle-section">
+          <div class="moodle-header">📌 1. Etichetă Titlu (Label)</div>
+          <div class="moodle-items">
+            <div class="moodle-item"><div class="moodle-dot dot-green"></div>Text clar și vizibil</div>
+            <div class="moodle-item"><div class="moodle-dot dot-green"></div>Ex: <em>Tema 3: Metodologia Cercetării</em></div>
+          </div>
+        </div>
+        <div class="moodle-section">
+          <div class="moodle-header">📂 2. Resurse Obligatorii</div>
+          <div class="moodle-items">
+            <div class="moodle-item"><div class="moodle-dot dot-blue"></div>PDF — Cursul / Prezentarea de seminar</div>
+            <div class="moodle-item"><div class="moodle-dot dot-blue"></div>Link video (YouTube sau fișier)</div>
+          </div>
+        </div>
+        <div class="moodle-section">
+          <div class="moodle-header">📚 3. Resurse Suport</div>
+          <div class="moodle-items">
+            <div class="moodle-item"><div class="moodle-dot dot-gold"></div>Linkuri bibliografice (via Perplexity)</div>
+            <div class="moodle-item"><div class="moodle-dot dot-gold"></div>Rezumate generate AI (Diffit / Claude)</div>
+          </div>
+        </div>
+        <div class="moodle-section">
+          <div class="moodle-header">⚡ 4. Activitate Interactivă</div>
+          <div class="moodle-items">
+            <div class="moodle-item"><div class="moodle-dot dot-red"></div>Forum discuție / Temă practică</div>
+            <div class="moodle-item"><div class="moodle-dot dot-red"></div>Test scurt autoevaluare (NotebookLM)</div>
+          </div>
+        </div>
+      </div>
+      <div class="animate-in">
+        <div class="warn-box">
+          <span>🚫</span>
+          Nu încărcați zeci de fișiere fără descriere! Studenții nu vor ști ce să deschidă.
+        </div>
+        <div class="tip-box" style="margin-bottom:12px;">
+          <span class="tip-icon">📱</span>
+          <div class="tip-text"><strong>Compatibilitate mobil:</strong> Verificați cursul pe aplicația Moodle Mobile. Peste 60% din studenți accesează cursurile de pe telefon.</div>
+        </div>
+        <div class="tip-box" style="margin-bottom:12px;">
+          <span class="tip-icon">📅</span>
+          <div class="tip-text"><strong>Descrieri clare:</strong> „Citiți acest document înainte de seminarul din 12 octombrie" — nu „Material 1".</div>
+        </div>
+        <div class="tip-box">
+          <span class="tip-icon">🖼️</span>
+          <div class="tip-text"><strong>Imagine de copertă:</strong> Adăugați o imagine de curs relevantă pentru a da identitate disciplinei.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 8 ===================== -->
+<div class="slide" data-slide="7">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">08 / 11</div>
+    <h2 class="slide-title animate-in">Optimizarea Evaluării<br>la Distanță</h2>
+    <p class="slide-subtitle animate-in">Evaluarea este punctul nevralgic al învățământului la distanță</p>
+    <div class="divider animate-in"></div>
+    <div class="three-col">
+      <div class="animate-in">
+        <div class="card" style="height:100%;">
+          <span class="card-icon">📊</span>
+          <div class="card-title">Teste Formative</div>
+          <div class="card-text">Fără notă, cu feedback imediat. Folosite pentru consolidarea cunoștințelor pe parcurs. Studenții pot repeta fără anxietate.</div>
+          <span class="card-tag">Autoevaluare continuă</span>
+        </div>
+      </div>
+      <div class="animate-in">
+        <div class="card" style="height:100%;">
+          <span class="card-icon">🎯</span>
+          <div class="card-title">Teste Sumative</div>
+          <div class="card-text">Cu notă, periodice. Design atent: întrebări din bancă variată, timp limitat, amestecare activă pentru a preveni copierea.</div>
+          <span class="card-tag">Evaluare formală</span>
+        </div>
+      </div>
+      <div class="animate-in">
+        <div class="card" style="height:100%;">
+          <span class="card-icon">🔄</span>
+          <div class="card-title">Banca de Întrebări</div>
+          <div class="card-text">Nu folosiți aceleași întrebări an de an! Folosiți NotebookLM pentru a genera seturi noi din documentele actualizate.</div>
+          <span class="card-tag">Regenerare anuală</span>
+        </div>
+      </div>
+    </div>
+    <div class="highlight-box animate-in" style="margin-top:20px;">
+      <div class="card-title">🏆 Principiu de aur</div>
+      <div class="card-text">Evaluați procesul, nu doar produsul final. Portofolii de activitate, reflecții săptămânale și proiecte cu etape intermediare sunt mult mai greu de falsificat decât un eseu final.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 9 ===================== -->
+<div class="slide" data-slide="8">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">09 / 11</div>
+    <h2 class="slide-title animate-in">Cum verificăm utilizarea AI<br>și Cheating-ul?</h2>
+    <p class="slide-subtitle animate-in">Trei strategii complementare pentru integritate academică în era AI</p>
+    <div class="divider animate-in"></div>
+    <div class="three-col">
+      <div class="strategy-card animate-in">
+        <div class="strategy-label">Strategia A</div>
+        <div class="strategy-title">⚙️ Setări Moodle</div>
+        <ul class="strategy-items">
+          <li>Amestecare întrebări activată</li>
+          <li>Amestecare răspunsuri activată</li>
+          <li>Limită de timp scurtă</li>
+          <li>Afișare rezultate doar după finalizare</li>
+          <li>Acces unic per student</li>
+        </ul>
+      </div>
+      <div class="strategy-card animate-in">
+        <div class="strategy-label">Strategia B</div>
+        <div class="strategy-title">🔍 Verificare Conținut</div>
+        <ul class="strategy-items">
+          <li>GPTZero / ZeroGPT — indicator, nu dovadă</li>
+          <li>Verificați istoricul versiunilor</li>
+          <li>Eseu de 10 pag. în 5 min = suspect</li>
+          <li>Combinați cu interviu oral</li>
+        </ul>
+        <div style="margin-top:10px; padding:8px; background:rgba(232,85,85,0.06); border-radius:6px; font-size:12px; color:#b03030;">⚠️ Detectorii AI au rate mari de fals-pozitiv. Folosiți cu precauție.</div>
+      </div>
+      <div class="strategy-card animate-in">
+        <div class="strategy-label" style="color:var(--gold);">Strategia C — Sfat de Aur</div>
+        <div class="strategy-title">✨ Schimbați Abordarea</div>
+        <ul class="strategy-items">
+          <li>Cereți experiențe personale reale</li>
+          <li>Corelați cu stagiul de practică USM</li>
+          <li>AI nu are experiența studentului</li>
+          <li>Evaluați prezentări orale</li>
+          <li>Proiecte cu livrabile intermediare</li>
+        </ul>
+      </div>
+    </div>
+    <div class="tip-box animate-in" style="margin-top:20px;">
+      <span class="tip-icon">💬</span>
+      <div class="tip-text">În loc de „Realizați un eseu despre X" → cereți <strong>„Realizați un eseu despre X și corelați cu o experiență personală din stagiul de practică de la USM."</strong> AI-ul nu are experiența personală a studentului.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 10 ===================== -->
+<div class="slide" data-slide="9">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">10 / 11</div>
+    <h2 class="slide-title animate-in">Instrumentele noastre</h2>
+    <p class="slide-subtitle animate-in">Ecosistemul complet recomandat pentru cadre didactice USM</p>
+    <div class="divider animate-in"></div>
+    <div class="cards-grid cards-grid-3 animate-in">
+      <div class="card">
+        <span class="card-icon">🔍</span>
+        <div class="card-title">Perplexity AI</div>
+        <div class="card-text">Cercetare cu surse citate. Înlocuiește căutarea tradițională pentru bibliografie academică actualizată.</div>
+        <span class="card-tag">perplexity.ai</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">✍️</span>
+        <div class="card-title">Claude</div>
+        <div class="card-text">Redactare academică, studii de caz, simplificarea textelor complexe, feedback personalizat.</div>
+        <span class="card-tag">claude.ai</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">🧠</span>
+        <div class="card-title">Google Gemini</div>
+        <div class="card-text">Structurare syllabus, brainstorming, integrare cu Google Workspace.</div>
+        <span class="card-tag">gemini.google.com</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">📓</span>
+        <div class="card-title">NotebookLM</div>
+        <div class="card-text">Expert pe documentele tale. Quiz-uri, Audio Overviews, rezumate fără halucinații.</div>
+        <span class="card-tag">notebooklm.google.com</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">🎯</span>
+        <div class="card-title">Diffit</div>
+        <div class="card-text">Adaptarea resurselor la niveluri diferite de lectură. Comprehensiune automată.</div>
+        <span class="card-tag">diffit.me</span>
+      </div>
+      <div class="card">
+        <span class="card-icon">⚡</span>
+        <div class="card-title">Brisk Teaching</div>
+        <div class="card-text">Extensie Chrome pentru materiale instant din orice pagină web.</div>
+        <span class="card-tag">Extensie Chrome</span>
+      </div>
+    </div>
+    <div class="tag-row animate-in">
+      <span class="tool-chip"><span class="tool-chip-dot" style="background:#4285f4;"></span>NLM Quiz Exporter</span>
+      <span class="tool-chip"><span class="tool-chip-dot" style="background:#34a853;"></span>NLM Ultra Exporter</span>
+      <span class="tool-chip"><span class="tool-chip-dot" style="background:#ea4335;"></span>GPTZero</span>
+      <span class="tool-chip"><span class="tool-chip-dot" style="background:var(--accent);"></span>Moodle USM</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SLIDE 11 ===================== -->
+<div class="slide" data-slide="10">
+  <div class="slide-inner">
+    <div class="slide-num animate-in">11 / 11</div>
+    <h2 class="slide-title animate-in">Concluzii & Resurse</h2>
+    <p class="slide-subtitle animate-in">Tehnologia ne eliberează de munca repetitivă pentru a ne concentra pe ce contează — mentoratul studenților</p>
+    <div class="divider animate-in"></div>
+    <div class="two-col">
+      <div class="animate-in">
+        <div class="conclusion-item">
+          <span class="c-num">1</span>
+          <div class="c-text"><strong>Perplexity</strong> pentru cercetare bibliografică actualizată cu surse verificate</div>
+        </div>
+        <div class="conclusion-item">
+          <span class="c-num">2</span>
+          <div class="c-text"><strong>Claude / Gemini / Diffit</strong> pentru adaptarea și crearea conținutului didactic</div>
+        </div>
+        <div class="conclusion-item">
+          <span class="c-num">3</span>
+          <div class="c-text"><strong>NotebookLM + Extensii</strong> pentru popularea rapidă și automată a Moodle</div>
+        </div>
+        <div class="conclusion-item">
+          <span class="c-num">4</span>
+          <div class="c-text"><strong>Standardizați</strong> pagina cursului pentru experiență predictibilă</div>
+        </div>
+        <div class="conclusion-item">
+          <span class="c-num">5</span>
+          <div class="c-text"><strong>Schimbați evaluarea</strong> pentru a fi relevantă și rezistentă la AI</div>
+        </div>
+      </div>
+      <div class="animate-in">
+        <div class="highlight-box" style="margin-bottom:16px;">
+          <div class="card-title">🎯 Mesajul central</div>
+          <div class="card-text">Nu vorbim despre <em>înlocuirea</em> profesorului cu AI. Vorbim despre <strong>augmentarea</strong> capacității dumneavoastră — mai mult timp pentru mentorat, mai puțin timp pentru muncă repetitivă.</div>
+        </div>
+        <div class="tip-box">
+          <span class="tip-icon">🙏</span>
+          <div class="tip-text"><strong>Mulțumim pentru atenție!</strong><br>Urmează 10 minute de întrebări și răspunsuri. Toate materialele acestui ghid vor fi disponibile pe cursul USM dedicat.</div>
+        </div>
+        <div style="margin-top:14px; padding:12px 16px; background:white; border:1px solid var(--border); border-radius:10px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-muted);">
+          USM · Universitatea de Stat a Moldovei<br>
+          <span style="color:var(--accent-bright);">moodle.usm.md</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Navigation -->
+<div class="nav-controls">
+  <button class="nav-btn" id="prevBtn" onclick="changeSlide(-1)">←</button>
+  <div class="nav-dots" id="navDots"></div>
+  <button class="nav-btn" id="nextBtn" onclick="changeSlide(1)">→</button>
+</div>
+
+<div class="slide-counter" id="slideCounter">1 / 11</div>
+
+<script>
+  let current = 0;
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+
+  // Build dots
+  const dotsContainer = document.getElementById('navDots');
+  for (let i = 0; i < total; i++) {
+    const d = document.createElement('div');
+    d.className = 'nav-dot' + (i === 0 ? ' active' : '');
+    d.addEventListener('click', () => goToSlide(i));
+    dotsContainer.appendChild(d);
+  }
+
+  function goToSlide(n) {
+    slides[current].classList.remove('active');
+    slides[current].classList.add('prev');
+    setTimeout(() => slides[current < n ? current : n + 1]?.classList.remove('prev'), 600);
+    current = n;
+    slides[current].classList.add('active');
+    if (slides[current].classList.contains('prev')) slides[current].classList.remove('prev');
+    updateUI();
+  }
+
+  function changeSlide(dir) {
+    const next = Math.max(0, Math.min(total - 1, current + dir));
+    if (next === current) return;
+
+    slides[current].classList.remove('active');
+    if (dir > 0) slides[current].classList.add('prev');
+
+    const old = current;
+    current = next;
+    slides[current].classList.remove('prev');
+    slides[current].classList.add('active');
+
+    setTimeout(() => slides[old].classList.remove('prev'), 700);
+    updateUI();
+  }
+
+  function updateUI() {
+    document.querySelectorAll('.nav-dot').forEach((d, i) => {
+      d.classList.toggle('active', i === current);
+    });
+    document.getElementById('slideCounter').textContent = (current + 1) + ' / ' + total;
+    const pct = ((current) / (total - 1)) * 100;
+    document.getElementById('progressBar').style.width = pct + '%';
+  }
+
+  // Keyboard navigation
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); changeSlide(1); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); changeSlide(-1); }
+  });
+
+  // Touch / swipe
+  let touchStartX = 0;
+  document.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; });
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(dx) > 50) changeSlide(dx < 0 ? 1 : -1);
+  });
+
+  // Custom cursor
+  const cursor = document.getElementById('cursor');
+  const ring = document.getElementById('cursorRing');
+  let mx = 0, my = 0, rx = 0, ry = 0;
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+  function animCursor() {
+    cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+    rx += (mx - rx) * 0.15; ry += (my - ry) * 0.15;
+    ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+    requestAnimationFrame(animCursor);
+  }
+  animCursor();
+
+  updateUI();
+</script>
+</body>
+</html>
